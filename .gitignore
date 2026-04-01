@@ -1,0 +1,28 @@
+# Eclipse files
+.settings/
+.project
+.classpath
+
+# IDE files (general)
+.idea/
+*.iml
+
+# Build folders
+/target/
+/build/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Env files
+.env
+
+# Maven wrapper (optional keep/remove based on preference)
+!.mvn/wrapper/maven-wrapper.jar
+
+# Generated files
+*.class
