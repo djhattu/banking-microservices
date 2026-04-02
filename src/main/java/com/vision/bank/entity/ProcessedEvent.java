@@ -1,50 +1,50 @@
 package com.vision.bank.entity;
 
 import jakarta.persistence.*;
-
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "processed_events", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_processed_event_id", columnNames = "event_id")
-})
+@Table(name = "processed_events")
 public class ProcessedEvent {
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+	@Column(name = "event_id", nullable = false, unique = true)
+	private String eventId;
+	@Column(name = "consumer_group")
+	private String consumerGroup;
+	@Column(name = "processed_at", nullable = false)
+	private LocalDateTime processedAt;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+	public Long getId() {
+		return id;
+	}
 
-    @Column(name = "event_id", nullable = false, unique = true, length = 100)
-    private String eventId;
+	public void setId(Long id) {
+		this.id = id;
+	}
 
-    @Column(name = "processed_at", nullable = false)
-    private LocalDateTime processedAt;
+	public String getEventId() {
+		return eventId;
+	}
 
-    public ProcessedEvent() {
-    }
+	public void setEventId(String eventId) {
+		this.eventId = eventId;
+	}
 
-    public ProcessedEvent(String eventId, LocalDateTime processedAt) {
-        this.eventId = eventId;
-        this.processedAt = processedAt;
-    }
+	public String getConsumerGroup() {
+		return consumerGroup;
+	}
 
-    public Long getId() {
-        return id;
-    }
+	public void setConsumerGroup(String consumerGroup) {
+		this.consumerGroup = consumerGroup;
+	}
 
-    public String getEventId() {
-        return eventId;
-    }
+	public LocalDateTime getProcessedAt() {
+		return processedAt;
+	}
 
-    public void setEventId(String eventId) {
-        this.eventId = eventId;
-    }
-
-    public LocalDateTime getProcessedAt() {
-        return processedAt;
-    }
-
-    public void setProcessedAt(LocalDateTime processedAt) {
-        this.processedAt = processedAt;
-    }
+	public void setProcessedAt(LocalDateTime processedAt) {
+		this.processedAt = processedAt;
+	}
 }

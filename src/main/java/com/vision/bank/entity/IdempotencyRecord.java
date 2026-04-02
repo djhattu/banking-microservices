@@ -10,7 +10,9 @@ import java.time.LocalDateTime;
 })
 public class IdempotencyRecord {
 
-    @Id
+   
+
+	@Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
@@ -19,10 +21,13 @@ public class IdempotencyRecord {
 
     @Column(name = "request_hash", nullable = false, length = 128)
     private String requestHash;
+    
+    @Column(name = "consumer_group", nullable = false, length = 128)
+    private String consumerGroup;
 
     @Lob
-    @Column(name = "response_body")
-    private String responseBody;
+    @Column(name = "response_payload")
+    private String responsePayload;
 
     @Column(nullable = false, length = 20)
     private String status;
@@ -50,15 +55,23 @@ public class IdempotencyRecord {
         this.requestHash = requestHash;
     }
 
-    public String getResponseBody() {
-        return responseBody;
-    }
+    public String getConsumerGroup() {
+		return consumerGroup;
+	}
 
-    public void setResponseBody(String responseBody) {
-        this.responseBody = responseBody;
-    }
+	public void setConsumerGroup(String consumerGroup) {
+		this.consumerGroup = consumerGroup;
+	}
 
-    public String getStatus() {
+    public String getResponsePayload() {
+		return responsePayload;
+	}
+
+	public void setResponsePayload(String responsePayload) {
+		this.responsePayload = responsePayload;
+	}
+
+	public String getStatus() {
         return status;
     }
 

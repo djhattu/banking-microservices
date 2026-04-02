@@ -27,10 +27,16 @@ public class TransferEventService {
             log.info("Duplicate event ignored: {}", event.getEventId());
             return;
         }
+        
+        ProcessedEvent p = new ProcessedEvent();
+		p.setEventId(event.getEventId());
+		p.setConsumerGroup("banking-app-group");
+		p.setProcessedAt(LocalDateTime.now());
+
 
         log.info("Processing transfer event {} for transferRef {}",
-                event.getEventId(), event.getTransferRef());
+                event.getEventId(), event.getTransferRef() + " consumer group: banking-app-group" ) ;
 
-        processedEventRepository.save(new ProcessedEvent(event.getEventId(), LocalDateTime.now()));
+        processedEventRepository.save(p);
     }
 }

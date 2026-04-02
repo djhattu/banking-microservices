@@ -1,41 +1,51 @@
 package com.vision.bank.controller;
 
-import jakarta.validation.Valid;
-
-import org.springframework.web.bind.annotation.*;
-
 import com.vision.bank.dto.AccountRequest;
 import com.vision.bank.entity.Account;
 import com.vision.bank.service.AccountService;
+import jakarta.validation.Valid;
 
-import java.math.BigDecimal;
-import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/accounts")
 public class AccountController {
-	private final AccountService service;
+	
+	private static final Logger logger = LoggerFactory.getLogger(AccountController.class);
 
-	public AccountController(AccountService s){this.service=s;}
+    private final AccountService accountService;
 
-	@PostMapping
-	public Account create(@Valid @RequestBody AccountRequest request) {
-	    return service.createAccount(request);
-	}
+    public AccountController(AccountService accountService) {
+        this.accountService = accountService;
+    }
 
-	@GetMapping("/{id}")
-	public Account get(@PathVariable Long id){return service.get(id);}
+    @PostMapping
+    public ResponseEntity<Account> create(@Valid @RequestBody AccountRequest request) {
+    	logger.info("Create Account request received: customerId={}, accountNumber={}, type={}, currency={}",
+                request.getCustomerId(),
+                maskAccount(request.getAccountNumber()),
+                request.getAccountType(),
+                request.getCurrency());
+        return ResponseEntity.ok(accountService.create(request));
+    }
 
-	@GetMapping
-	public List<Account> all(){return service.all();}
+    @GetMapping("/{id}")
+    public ResponseEntity<Account> getById(@PathVariable Long id) {
+    	logger.info("getById  request received: id={}",id);
+        return ResponseEntity.ok(accountService.getById(id));
+    }
 
-	@PostMapping("/{id}/deposit")
-	public Account deposit(@PathVariable Long id,@RequestParam BigDecimal amt){
-		return service.deposit(id,amt);
-	}
-
-	@PostMapping("/{id}/withdraw")
-	public Account withdraw(@PathVariable Long id,@RequestParam BigDecimal amt){
-		return service.withdraw(id,amt);
-	}
+    @GetMapping("/account-number/{accountNumber}")
+    public ResponseEntity<Account> getByAccountNumber(@PathVariable String accountNumber) {
+     	logger.info("getByAccountNumber  request received: accountNumber={}", maskAccount(accountNumber));
+        return ResponseEntity.ok(accountService.getByAccountNumber(accountNumber));
+    }
+    
+    private String maskAccount(String accountNumber) {
+        if (accountNumber == null || accountNumber.length() < 4) return "****";
+        return "****" + accountNumber.substring(accountNumber.length() - 4);
+    }
 }

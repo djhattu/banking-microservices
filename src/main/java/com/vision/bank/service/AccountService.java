@@ -1,60 +1,65 @@
 package com.vision.bank.service;
 
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.vision.bank.dto.AccountRequest;
 import com.vision.bank.entity.Account;
+import com.vision.bank.entity.AppUser;
+import com.vision.bank.entity.Customer;
+import com.vision.bank.exception.DuplicateResourceException;
+import com.vision.bank.exception.ResourceNotFoundException;
 import com.vision.bank.repository.AccountRepository;
-
-import java.math.BigDecimal;
-import java.util.List;
+import com.vision.bank.repository.AppUserRepository;
+import com.vision.bank.repository.CustomerRepository;
+import java.time.LocalDateTime;
+import org.springframework.stereotype.Service;
 
 @Service
 public class AccountService {
-	private final AccountRepository accountRepository;
 
-	public AccountService(AccountRepository repo){
-		this.accountRepository=repo;
-	}
+    private final AccountRepository accountRepository;
+    private final CustomerRepository customerRepository;
+    private final AppUserRepository appUserRepository;
 
-	@Transactional
-	public Account createAccount(AccountRequest request) {
+    public AccountService(AccountRepository accountRepository,
+                          CustomerRepository customerRepository,
+                          AppUserRepository appUserRepository) {
+        this.accountRepository = accountRepository;
+        this.customerRepository = customerRepository;
+        this.appUserRepository = appUserRepository;
+    }
 
-	    if (accountRepository.existsByAccountNumber(request.getAccountNumber())) {
-	        throw new IllegalArgumentException("Account number already exists");
-	    }
+    public Account create(AccountRequest request) {
+        if (accountRepository.existsByAccountNumber(request.getAccountNumber())) {
+            throw new DuplicateResourceException("Account number already exists");
+        }
 
-	    Account account = new Account();
-	    account.setCustomerName(request.getCustomerName());
-	    account.setAccountNumber(request.getAccountNumber());
-	    account.setAccountType(request.getAccountType().toUpperCase());
-	    account.setBalance(request.getInitialBalance());
+        Customer customer = customerRepository.findById(request.getCustomerId())
+            .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
 
-	    return accountRepository.save(account);
-	}
+        Account account = new Account();
+        account.setCustomer(customer);
+        account.setAccountNumber(request.getAccountNumber());
+        account.setAccountType(request.getAccountType());
+        account.setCurrency(request.getCurrency());
+        account.setBalance(request.getInitialBalance());
+        account.setStatus("ACTIVE");
+        account.setCreatedAt(LocalDateTime.now());
 
-	public Account get(Long id){
-		return accountRepository.findById(id).orElseThrow();
-	}
+        if (request.getCreatedByUserId() != null) {
+            AppUser createdBy = appUserRepository.findById(request.getCreatedByUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("CreatedBy user not found"));
+            account.setCreatedBy(createdBy);
+        }
 
-	public List<Account> all(){
-		return accountRepository.findAll();
-	}
+        return accountRepository.save(account);
+    }
 
-	@Transactional
-	public Account deposit(Long id, BigDecimal amt){
-		Account a = get(id);
-		a.setBalance(a.getBalance().add(amt));
-		return accountRepository.save(a);
-	}
+    public Account getById(Long id) {
+        return accountRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
+    }
 
-	@Transactional
-	public Account withdraw(Long id, BigDecimal amt){
-		Account a = get(id);
-		if(a.getBalance().compareTo(amt)<0)
-			throw new RuntimeException("Insufficient");
-		a.setBalance(a.getBalance().subtract(amt));
-		return accountRepository.save(a);
-	}
+    public Account getByAccountNumber(String accountNumber) {
+        return accountRepository.findByAccountNumber(accountNumber)
+            .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
+    }
 }

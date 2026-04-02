@@ -7,12 +7,17 @@ import com.vision.bank.entity.IdempotencyRecord;
 import com.vision.bank.entity.OutboxEvent;
 import com.vision.bank.entity.Transfer;
 import com.vision.bank.event.TransferEvent;
+import com.vision.bank.exception.BusinessException;
 import com.vision.bank.repository.AccountRepository;
 import com.vision.bank.repository.IdempotencyRepository;
 import com.vision.bank.repository.OutboxRepository;
 import com.vision.bank.repository.TransferRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,28 +30,35 @@ import java.util.UUID;
 
 @Service
 public class TransferService {
+	
+	private static final Logger logger = LoggerFactory.getLogger(TransferService.class);
 
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
     private final OutboxRepository outboxRepository;
     private final IdempotencyRepository idempotencyRepository;
     private final ObjectMapper objectMapper;
+    private final String groupId; 
 
     public TransferService(AccountRepository accountRepository,
                            TransferRepository transferRepository,
                            OutboxRepository outboxRepository,
                            IdempotencyRepository idempotencyRepository,
-                           ObjectMapper objectMapper) {
+                           ObjectMapper objectMapper,
+                           @Value("${spring.kafka.consumer.group-id}") String groupId) {
         this.accountRepository = accountRepository;
         this.transferRepository = transferRepository;
         this.outboxRepository = outboxRepository;
         this.idempotencyRepository = idempotencyRepository;
         this.objectMapper = objectMapper;
+        this.groupId = groupId; 
     }
 
     @Transactional
     public TransferResponse transfer(TransferRequest request, String idempotencyKey) {
-        validateRequest(request, idempotencyKey);
+        
+    	
+    	validateRequest(request, idempotencyKey);
 
         String requestHash = calculateRequestHash(request);
         IdempotencyRecord existing = idempotencyRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
@@ -55,14 +67,18 @@ public class TransferService {
             validateSameRequest(existing, requestHash);
 
             if ("COMPLETED".equals(existing.getStatus())) {
-                return readResponse(existing.getResponseBody());
+                return readResponse(existing.getResponsePayload());
             }
             if ("IN_PROGRESS".equals(existing.getStatus())) {
                 throw new IllegalStateException("Request is already being processed");
             }
         }
+        
+        //Same timestamp for idempotencyRecord, tranfer, transferEvent and outboxEvent, so data is consistent
+        LocalDateTime now = LocalDateTime.now();
 
-        IdempotencyRecord idempotencyRecord = existing == null ? createInProgressRecord(idempotencyKey, requestHash) : existing;
+        IdempotencyRecord idempotencyRecord = existing == null ? 
+        		createInProgressRecord(idempotencyKey, requestHash, now) : existing;
 
         Account from = accountRepository.findByAccountNumberForUpdate(request.getFromAccount())
                 .orElseThrow(() -> new IllegalArgumentException("Source account not found"));
@@ -82,6 +98,8 @@ public class TransferService {
         accountRepository.save(to);
 
         String transferRef = "TXN-" + UUID.randomUUID();
+        
+       
 
         Transfer transfer = new Transfer();
         transfer.setTransferRef(transferRef);
@@ -89,7 +107,7 @@ public class TransferService {
         transfer.setToAccount(to.getAccountNumber());
         transfer.setAmount(amount);
         transfer.setStatus("COMPLETED");
-        transfer.setCreatedAt(LocalDateTime.now());
+        transfer.setCreatedAt(now);
         transferRepository.save(transfer);
 
         TransferEvent event = new TransferEvent();
@@ -99,7 +117,7 @@ public class TransferService {
         event.setToAccount(to.getAccountNumber());
         event.setAmount(amount);
         event.setStatus("COMPLETED");
-        event.setTimestamp(LocalDateTime.now());
+        event.setTimestamp(now);
 
         OutboxEvent outboxEvent = new OutboxEvent();
         outboxEvent.setEventId(event.getEventId());
@@ -108,7 +126,7 @@ public class TransferService {
         outboxEvent.setEventType("TRANSFER_COMPLETED");
         outboxEvent.setPayload(writeJson(event));
         outboxEvent.setStatus("NEW");
-        outboxEvent.setCreatedAt(LocalDateTime.now());
+        outboxEvent.setCreatedAt(now);
         outboxRepository.save(outboxEvent);
 
         TransferResponse response = new TransferResponse(
@@ -120,7 +138,7 @@ public class TransferService {
         );
 
         idempotencyRecord.setStatus("COMPLETED");
-        idempotencyRecord.setResponseBody(writeJson(response));
+        idempotencyRecord.setResponsePayload(writeJson(response));
         idempotencyRepository.save(idempotencyRecord);
 
         return response;
@@ -130,9 +148,14 @@ public class TransferService {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new IllegalArgumentException("Idempotency-Key header is required");
         }
-        if (request.getFromAccount().equals(request.getToAccount())) {
-            throw new IllegalArgumentException("Source and destination accounts cannot be the same");
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException("Transfer amount must be greater than zero");
         }
+
+        if (request.getFromAccount().equals(request.getToAccount())) {
+            throw new BusinessException("From and to account cannot be the same");
+        }
+     
     }
 
     private void validateSameRequest(IdempotencyRecord existing, String requestHash) {
@@ -141,12 +164,13 @@ public class TransferService {
         }
     }
 
-    private IdempotencyRecord createInProgressRecord(String idempotencyKey, String requestHash) {
+    private IdempotencyRecord createInProgressRecord(String idempotencyKey, String requestHash, LocalDateTime now) {
         IdempotencyRecord record = new IdempotencyRecord();
         record.setIdempotencyKey(idempotencyKey);
         record.setRequestHash(requestHash);
+        record.setConsumerGroup(groupId);
         record.setStatus("IN_PROGRESS");
-        record.setCreatedAt(LocalDateTime.now());
+        record.setCreatedAt(now);
         return idempotencyRepository.save(record);
     }
 

@@ -1,17 +1,13 @@
 package com.vision.bank.dto;
 
-import java.math.BigDecimal;
-import java.util.Objects;
-
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-
+import java.math.BigDecimal;
 
 public class AccountRequest {
-	
-    @NotBlank
-    private String customerName;
+
+    @NotNull
+    private Long customerId;
 
     @NotBlank
     private String accountNumber;
@@ -19,49 +15,59 @@ public class AccountRequest {
     @NotBlank
     private String accountType;
 
+    @NotBlank
+    private String currency;
+
     @NotNull
-    @DecimalMin("0.0")
     private BigDecimal initialBalance;
-    
-	public String getCustomerName() {
-		return customerName;
+
+    private Long createdByUserId;
+
+	public Long getCustomerId() {
+		return customerId;
 	}
-	public void setCustomerName(String customerName) {
-		this.customerName = customerName;
+
+	public void setCustomerId(Long customerId) {
+		this.customerId = customerId;
 	}
+
 	public String getAccountNumber() {
 		return accountNumber;
 	}
+
 	public void setAccountNumber(String accountNumber) {
 		this.accountNumber = accountNumber;
 	}
+
 	public String getAccountType() {
 		return accountType;
 	}
+
 	public void setAccountType(String accountType) {
 		this.accountType = accountType;
 	}
+
+	public String getCurrency() {
+		return currency;
+	}
+
+	public void setCurrency(String currency) {
+		this.currency = currency;
+	}
+
 	public BigDecimal getInitialBalance() {
 		return initialBalance;
 	}
+
 	public void setInitialBalance(BigDecimal initialBalance) {
 		this.initialBalance = initialBalance;
 	}
-	@Override
-	public int hashCode() {
-		return Objects.hash(accountNumber, accountType, customerName, initialBalance);
+
+	public Long getCreatedByUserId() {
+		return createdByUserId;
 	}
-	@Override
-	public boolean equals(Object obj) {
-		if (this == obj)
-			return true;
-		if (obj == null)
-			return false;
-		if (getClass() != obj.getClass())
-			return false;
-		AccountRequest other = (AccountRequest) obj;
-		return Objects.equals(accountNumber, other.accountNumber) && Objects.equals(accountType, other.accountType)
-				&& Objects.equals(customerName, other.customerName)
-				&& Objects.equals(initialBalance, other.initialBalance);
+
+	public void setCreatedByUserId(Long createdByUserId) {
+		this.createdByUserId = createdByUserId;
 	}
 }
